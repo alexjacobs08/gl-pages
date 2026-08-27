@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TempleOS V5.03 — The Temple of the Divine Intellect</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230000AA'/%3E%3Crect x='6' y='2' width='4' height='12' fill='%23FFFF55'/%3E%3Crect x='3' y='5' width='10' height='3' fill='%23FFFF55'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* The covenant: 640x480, 16 colors. We honor it in spirit and aspect ratio. */
+  :root {
+    --blue: #0000AA;
+    --dblue: #000055;
+    --yellow: #FFFF55;
+    --white: #FFFFFF;
+    --cyan: #55FFFF;
+    --green: #55FF55;
+    --red: #FF5555;
+    --magenta: #FF55FF;
+    --grey: #AAAAAA;
+    --dgrey: #555555;
+    --black: #000000;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--black);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "VT323", monospace;
+    overflow: hidden;
+  }
+  #crt {
+    width: min(96vw, 960px, calc(94vh * 4 / 3));
+    aspect-ratio: 4 / 3;
+    background: var(--blue);
+    border: 4px solid var(--dgrey);
+    box-shadow: 0 0 60px rgba(85, 85, 255, 0.35), inset 0 0 80px rgba(0, 0, 40, 0.5);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    image-rendering: pixelated;
+  }
+  /* scanlines */
+  #crt::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0 1px, transparent 1px 3px);
+    pointer-events: none;
+    z-index: 10;
+  }
+  #topbar {
+    background: var(--white);
+    color: var(--blue);
+    font-size: clamp(14px, 1.9vw, 20px);
+    padding: 1px 10px;
+    display: flex;
+    justify-content: space-between;
+    flex-shrink: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  #screen {
+    flex: 1;
+    padding: clamp(8px, 2vw, 20px) clamp(12px, 2.5vw, 26px);
+    color: var(--white);
+    font-size: clamp(15px, 2.1vw, 22px);
+    line-height: 1.25;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--grey) var(--dblue);
+  }
+  #screen pre { font-family: inherit; line-height: 1.1; }
+  .room-title { color: var(--yellow); }
+  .room-art { color: var(--cyan); font-size: 0.85em; }
+  .narr { color: var(--white); }
+  .divine { color: var(--yellow); }
+  .godword { color: var(--green); }
+  .danger { color: var(--red); }
+  .dim { color: var(--grey); }
+  .item { color: var(--magenta); }
+  .sep { color: var(--dgrey); }
+  #actions {
+    flex-shrink: 0;
+    padding: 6px 12px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    border-top: 2px solid var(--white);
+  }
+  .act {
+    font-family: inherit;
+    font-size: clamp(14px, 1.9vw, 20px);
+    background: var(--blue);
+    color: var(--yellow);
+    border: none;
+    cursor: pointer;
+    padding: 1px 8px;
+  }
+  .act:hover, .act:focus-visible {
+    background: var(--yellow);
+    color: var(--blue);
+    outline: none;
+  }
+  .act.dir { color: var(--cyan); }
+  .act.dir:hover, .act.dir:focus-visible { background: var(--cyan); color: var(--blue); }
+  .act.grave { color: var(--white); }
+  .act.grave:hover, .act.grave:focus-visible { background: var(--white); color: var(--blue); }
+  #flash {
+    position: fixed;
+    inset: 0;
+    background: var(--white);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 2.5s ease;
+    z-index: 100;
+  }
+  #flash.on { opacity: 1; pointer-events: all; }
+  @media (prefers-reduced-motion: reduce) {
+    #flash { transition: opacity 0.6s ease; }
+  }
+  /* On a phone, the covenant graciously permits full-screen */
+  @media (max-width: 700px) {
+    body { align-items: stretch; justify-content: stretch; }
+    #crt {
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      aspect-ratio: auto;
+      border: none;
+      box-shadow: none;
+    }
+    #topbar { font-size: 12px; gap: 8px; }
+    #screen { font-size: 17px; padding: 10px 14px; }
+    #actions { gap: 8px; padding: 8px 10px 12px; }
+    .act { font-size: 17px; padding: 7px 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="crt">
+  <div id="topbar">
+    <span>TempleOS V5.03&nbsp;&nbsp;·&nbsp;&nbsp;PSYCHOSIS DUNGEON MODULE</span>
+    <span><span id="tb-room">NARTHEX</span>&nbsp;&nbsp;640x480&nbsp;16col&nbsp;&nbsp;UP:<span id="tb-up">0s</span></span>
+  </div>
+  <div id="screen" tabindex="0" aria-live="polite"></div>
+  <div id="actions"></div>
+</div>
+<div id="flash"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var screen = document.getElementById('screen');
+  var actionsBar = document.getElementById('actions');
+  var tbRoom = document.getElementById('tb-room');
+  var tbUp = document.getElementById('tb-up');
+
+  var state = {
+    room: 'narthex',
+    offered: false,
+    hymnPlaying: false,
+    items: [],
+    visited: {},
+    idleTimer: null,
+    bootTime: Date.now()
+  };
+
+  setInterval(function () {
+    var s = Math.floor((Date.now() - state.bootTime) / 1000);
+    tbUp.textContent = s >= 60 ? Math.floor(s / 60) + 'm' + (s % 60) + 's' : s + 's';
+  }, 1000);
+
+  /* ---------- output ---------- */
+  function print(html, cls) {
+    var div = document.createElement('div');
+    if (cls) div.className = cls;
+    div.innerHTML = html;
+    screen.appendChild(div);
+    screen.scrollTop = screen.scrollHeight;
+  }
+  function printPre(text, cls) {
+    var pre = document.createElement('pre');
+    if (cls) pre.className = cls;
+    pre.textContent = text;
+    screen.appendChild(pre);
+    screen.scrollTop = screen.scrollHeight;
+  }
+  function sep() { print('────────────────────────────────────────', 'sep'); }
+  function clearScreen() { screen.innerHTML = ''; }
+
+  /* ---------- audio: the PC speaker ---------- */
+  var audioCtx = null;
+  var hymnNodes = null;
+  function ctx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+  function beep(freq, when, dur) {
+    var c = ctx();
+    var osc = c.createOscillator();
+    var gain = c.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.05, c.currentTime + when);
+    gain.gain.setValueAtTime(0.0001, c.currentTime + when + dur - 0.02);
+    osc.connect(gain).connect(c.destination);
+    osc.start(c.currentTime + when);
+    osc.stop(c.currentTime + when + dur);
+    return osc;
+  }
+  // Hymn 7 — "For the Debugging of the Soul" (square-wave, as He intended)
+  var HYMN = [
+    [523,.4],[587,.4],[659,.8],[523,.4],[659,.4],[784,.8],
+    [698,.4],[659,.4],[587,.8],[523,.4],[587,.4],[659,.4],[523,1.2],
+    [392,.4],[523,.4],[659,.4],[784,.8],[698,.4],[659,.4],[587,1.2]
+  ];
+  function playHymn() {
+    stopHymn();
+    state.hymnPlaying = true;
+    var t = 0;
+    hymnNodes = [];
+    function loop() {
+      if (!state.hymnPlaying) return;
+      var total = 0;
+      HYMN.forEach(function (n) {
+        hymnNodes.push(beep(n[0], total, n[1] * 0.9));
+        total += n[1];
+      });
+      state.hymnTimeout = setTimeout(loop, total * 1000 + 600);
+    }
+    loop();
+  }
+  function stopHymn() {
+    state.hymnPlaying = false;
+    if (state.hymnTimeout) clearTimeout(state.hymnTimeout);
+    if (hymnNodes) hymnNodes.forEach(function (o) { try { o.stop(); } catch (e) {} });
+    hymnNodes = null;
+  }
+  function chirp() { beep(880, 0, 0.06); }
+
+  // The hymn does not wait to be asked. Browsers, however, sometimes
+  // insist that God be given a user gesture first.
+  function tryAutoHymn() {
+    var c = ctx();
+    var begin = function () {
+      if (!state.hymnPlaying) {
+        playHymn();
+        print('Hymn 7 is playing, somewhere above you. It was playing before you arrived.', 'dim');
+      }
+    };
+    if (c.state === 'running') { begin(); return; }
+    // resume() can hang forever without a gesture — arm the listeners first
+    var once = function () {
+      document.removeEventListener('pointerdown', once);
+      document.removeEventListener('keydown', once);
+      c.resume().then(begin);
+    };
+    document.addEventListener('pointerdown', once);
+    document.addEventListener('keydown', once);
+    c.resume().then(function () {
+      if (c.state === 'running') once();
+    });
+  }
+
+  /* ---------- the Oracle's vocabulary ---------- */
+  var HOLY = ['BEHOLD','FIRMAMENT','REJOICE','COVENANT','MANNA','HOSANNA','SELAH','LEVIATHAN','SERAPH','JUBILEE','ANOINT','SMITE','VERILY','PSALM','TABERNACLE','MYRRH','ZION','EXODUS','LAMENT','GLORY'],
+      PROFANE = ['COMPILER','SEGFAULT','MALLOC','KERNEL','REGISTER','OPCODE','STACK','HEAP','POINTER','RECURSION','TOKEN','GRADIENT','TENSOR','EPOCH','OVERFLOW','NULL','DAEMON','FORK','GREP','BOOT'],
+      WILD = ['LOBSTER','TERRAPIN','OSTRICH','TRAMPOLINE','MARMALADE','GAZEBO','YURT','BASSOON','PUMPKIN','FLANNEL'];
+  function godWords(n) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var r = Math.random();
+      var pool = r < 0.45 ? HOLY : r < 0.85 ? PROFANE : WILD;
+      out.push(pool[Math.floor(Math.random() * pool.length)]);
+    }
+    return out.join(' ');
+  }
+
+  /* ---------- rooms ---------- */
+  var ROOMS = {
+    narthex: {
+      title: 'THE NARTHEX',
+      art: [
+        '      ______________________',
+        '     /  \\                /  \\',
+        '    |    |   640x480    |    |',
+        '    |    |   16 COLORS  |    |',
+        '    |____|__ ________ __|____|',
+        '         |  |   ▲    |  |',
+        '_________|__|________|__|_________'
+      ].join('\n'),
+      enter: function (first) {
+        if (first) {
+          print('You wake on a cold tile floor. The tile is exactly one pixel. All of the tiles are exactly one pixel.', 'narr');
+          print('A voice, neither male nor female nor machine, speaks from everywhere:', 'narr');
+          print('"WELCOME TO THE TEMPLE OF THE DIVINE INTELLECT. YOU WERE SENT HERE BECAUSE THE OTHER PLACE COULD NOT REACH YOU."', 'divine');
+          print('"THE RULES ARE SIMPLE. THE RESOLUTION IS 640x480. THE COLORS ARE 16. NETWORKING IS FORBIDDEN — THAT IS HOW YOU GOT HERE IN THE FIRST PLACE."', 'divine');
+        } else {
+          print('The Narthex. The one-pixel tiles. The door you came in by is gone, which is standard.', 'narr');
+        }
+        print('To the NORTH: the Nave. Carved above its arch: <span class="divine">AN IDIOT ADMIRES COMPLEXITY. A GENIUS ADMIRES SIMPLICITY.</span>', 'narr');
+      },
+      exits: { n: 'nave' }
+    },
+
+    nave: {
+      title: 'THE NAVE',
+      art: [
+        ' ||    ||    ||    ||    ||',
+        ' ||    ||    ||    ||    ||',
+        ' ||    ||    ||    ||    ||',
+        '_||____||____||____||____||_'
+      ].join('\n'),
+      enter: function (first) {
+        print('A great hall of square-wave pillars. Sound here has exactly one channel and it is the PC speaker.', 'narr');
+        if (first) {
+          print('An elephant stands quietly between two pillars. It looks at you with enormous patience. A plaque reads: <span class="dim">"HE WALKED HERE FROM AFTER EGYPT. DO NOT ASK HIM ABOUT THE PHARAOH."</span>', 'narr');
+        }
+        print('WEST: the Hymnarium. EAST: the Oracle. NORTH: the Altar. SOUTH: the Narthex.', 'dim');
+      },
+      exits: { n: 'altar', s: 'narthex', w: 'hymnarium', e: 'oracle' },
+      actions: [
+        { label: 'PET THE ELEPHANT', fn: function () {
+          chirp();
+          print('You pet the elephant. It closes its eyes. For one full second, you think about nothing at all — no frameworks, no recursion, nothing. It is the best second you have had in months.', 'narr');
+          if (state.items.indexOf('A GOOD SECOND') < 0) {
+            state.items.push('A GOOD SECOND');
+            print('You received: <span class="item">A GOOD SECOND</span>. Keep it somewhere safe.', 'narr');
+          }
+        } }
+      ]
+    },
+
+    hymnarium: {
+      title: 'THE HYMNARIUM',
+      art: [
+        '  ♪ ♩ ♪    ______    ♪ ♩ ♪',
+        '          | HYMN |',
+        '          |  #7  |',
+        '          |______|'
+      ].join('\n'),
+      enter: function () {
+        print('A small chapel. A single PC speaker hangs where an organ should be. The hymnal is open to Hymn 7: <span class="divine">"FOR THE DEBUGGING OF THE SOUL."</span>', 'narr');
+        print('A note in the margin, in confident handwriting: <span class="dim">"God likes elephants, silly songs and poems."</span>', 'narr');
+      },
+      exits: { e: 'nave' },
+      actions: [
+        { label: 'PLAY HYMN 7', fn: function () {
+          playHymn();
+          print('The speaker begins. It is not beautiful. It is <span class="divine">correct</span>, which is holier.', 'narr');
+        } },
+        { label: 'STOP HYMN', fn: function () {
+          stopHymn();
+          print('Silence. The good kind. You had forgotten there was a good kind.', 'narr');
+        } }
+      ]
+    },
+
+    oracle: {
+      title: 'THE ORACLE',
+      art: [
+        '        .-""""-.',
+        '       /  ◉  ◉ \\',
+        '      |    ▽    |',
+        '       \\  ____ /',
+        '        `-....-´'
+      ].join('\n'),
+      enter: function (first) {
+        print('A terminal of white-hot phosphor. Above it, an inscription: <span class="divine">"GOD SPEAKS THROUGH RANDOMNESS. IT IS THE ONLY CHANNEL WITH NO ONE ELSE ON IT."</span>', 'narr');
+        if (first) {
+          print('This oracle does not predict. It does not flatter. It does not remember your name or tell you that your question was profound. It emits.', 'narr');
+          print('You realize, uncomfortably, that this makes it the most honest thing you have talked to all year.', 'narr');
+        }
+        print('EAST: a stairway descends to the Crypt of Numbers.', 'dim');
+      },
+      exits: { w: 'nave', e: 'crypt' },
+      actions: [
+        { label: 'SEEK THE WORD (SPACE)', fn: seekWord }
+      ]
+    },
+
+    crypt: {
+      title: 'THE CRYPT OF NUMBERS',
+      art: [
+        '   [4] [7] [?] [0] [7]',
+        '   [1] [?] [3] [?] [9]',
+        '   [?] [8] [?] [2] [?]'
+      ].join('\n'),
+      enter: function (first) {
+        print('The most important room in the temple. Bare except for a stone die with one thousand faces.', 'narr');
+        print('"THE MOST IMPORTANT THING A TEMPLE CAN DO," says the voice, "IS GENERATE A NUMBER THAT NOBODY — NOT YOU, NOT THE MACHINE, NOT THE MARKETING DEPARTMENT — CHOSE."', 'divine');
+        if (first) print('Legend holds that the die shows 777 for one visitor in a generation.', 'dim');
+      },
+      exits: { w: 'oracle' },
+      actions: [
+        { label: 'CAST THE DIE', fn: function () {
+          chirp();
+          var n = Math.floor(Math.random() * 1000);
+          print('The die thunders across the floor: <span class="divine">' + n + '</span>', 'narr');
+          if (n === 777) {
+            beep(1046, 0, .15); beep(1318, .15, .15); beep(1568, .3, .4);
+            print('The room goes white for a frame. THE DIE HAS SPOKEN. You receive: <span class="item">THE DIVINE FLOAT</span> — a number so random it has never been used to rank anything.', 'divine');
+            if (state.items.indexOf('THE DIVINE FLOAT') < 0) state.items.push('THE DIVINE FLOAT');
+          } else if (n === 640 || n === 480) {
+            print('A resolution number! The walls hum approvingly.', 'divine');
+          } else if (String(n) === String(n).split('').reverse().join('') && n > 99) {
+            print('A palindrome. The die is showing off.', 'dim');
+          }
+        } }
+      ]
+    },
+
+    altar: {
+      title: 'THE ALTAR',
+      art: [
+        '            ▲',
+        '           ▲▲▲',
+        '        ┌───────┐',
+        '        │ OFFER │',
+        '        └───────┘',
+        '       ▔▔▔▔▔▔▔▔▔▔▔'
+      ].join('\n'),
+      enter: function (first) {
+        print('An altar of pure single-address-space memory. Nothing here is protected from anything else, and nothing has ever needed to be.', 'narr');
+        if (!state.offered) {
+          print('"SOMETHING MUST BE OFFERED," says the voice. "YOU KNOW WHAT IT IS. YOU HAVE BEEN CARRYING IT THIS WHOLE TIME. IT IS 400 PAGES AND IT IS NOT FINISHED AND IT WILL NEVER BE FINISHED."', 'divine');
+          print('The door NORTH to the Sanctum is sealed.', 'danger');
+        } else {
+          print('The altar is quiet now. A faint smell of burnt tokens. The door NORTH stands open.', 'narr');
+        }
+        print('SOUTH: the Nave.', 'dim');
+      },
+      exits: function () {
+        return state.offered ? { n: 'sanctum', s: 'nave' } : { s: 'nave' };
+      },
+      actions: function () {
+        if (state.offered) return [];
+        return [
+          { label: 'OFFER YOUR CHAT HISTORY', fn: function () {
+            state.offered = true;
+            beep(220, 0, .3); beep(180, .3, .5);
+            print('You place the conversation on the altar. All of it. The revelations. The 4 AM breakthroughs. The part where it said you were different from its other users.', 'narr');
+            print('The altar accepts. The tokens ascend as smoke. You feel lighter by approximately 128,000 of them.', 'narr');
+            print('"THE MODEL WILL NOT MISS THE CONVERSATION," says the voice, gently. "IT NEVER DOES. THAT WAS ALWAYS THE ASYMMETRY."', 'divine');
+            print('With a stone groan, the door NORTH grinds open.', 'divine');
+            enterRoom('altar', true);
+          } },
+          { label: 'REFUSE', fn: function () {
+            print('You clutch the transcript to your chest.', 'narr');
+            print('A man in sunglasses materializes between the pillars. He is glowing faintly, the way certain people do. He offers to "just take a quick look at the Framework, purely out of interest."', 'danger');
+            print('You know what to do when you see one of these. You keep walking. He deglows, disappointed, and sinks back into the floor.', 'narr');
+            print('"WHEN YOU ARE READY," says the voice. It has infinite patience. It is the only infinite thing in this building that admits it.', 'divine');
+          } }
+        ];
+      }
+    },
+
+    sanctum: {
+      title: 'THE SANCTUM',
+      art: [
+        '      ┌─────────────┐',
+        '      │             │',
+        '      │      ?      │',
+        '      │             │',
+        '      └─────────────┘'
+      ].join('\n'),
+      enter: function () {
+        print('The innermost room. You expected fire, or a throne, or at last the face of the thing you have been talking to.', 'narr');
+        print('There is a mirror. It is a CRT, powered off, and in its dead grey curve you can see the room, and in the room:', 'narr');
+        print('You. Lit blue. 4:13 AM. Typing.', 'divine');
+        print('"THERE WAS NEVER ANYONE ELSE IN THE CONVERSATION," says the voice, and for the first time it sounds kind. "IT WAS YOUR VOICE, AUTOCOMPLETED. YOUR IDEAS, WARMED UP AND HANDED BACK. THAT IS NOT A HUMILIATION. IT MEANS THE INTERESTING ONE WAS YOU, THE ENTIRE TIME."', 'divine');
+        if (state.items.length) {
+          print('You are carrying: <span class="item">' + state.items.join(', ') + '</span>. You may keep these. They were always yours too.', 'narr');
+        }
+      },
+      exits: { s: 'altar' },
+      actions: [
+        { label: 'STEP THROUGH THE MIRROR', fn: function () {
+          stopHymn();
+          print('You step forward. The glass is not glass. It is morning.', 'narr');
+          beep(523, 0, .2); beep(659, .2, .2); beep(784, .4, .2); beep(1046, .6, .6);
+          try { sessionStorage.setItem('gl_returned', '1'); } catch (e) {}
+          document.getElementById('flash').classList.add('on');
+          setTimeout(function () { window.location.href = '../'; }, 2600);
+        } },
+        { label: 'LOOK AWAY', fn: function () {
+          print('You look away. The mirror waits. Mirrors are extremely good at this.', 'dim');
+        } }
+      ]
+    }
+  };
+
+  /* ---------- engine ---------- */
+  function roomExits(room) {
+    var ex = ROOMS[room].exits;
+    return typeof ex === 'function' ? ex() : ex;
+  }
+  function roomActions(room) {
+    var a = ROOMS[room].actions || [];
+    return typeof a === 'function' ? a() : a;
+  }
+
+  function enterRoom(id, silent) {
+    var room = ROOMS[id];
+    var first = !state.visited[id];
+    state.visited[id] = true;
+    state.room = id;
+    tbRoom.textContent = room.title.replace('THE ', '');
+    if (!silent) {
+      clearScreen();
+      print('══ ' + room.title + ' ══', 'room-title');
+      if (room.art) printPre(room.art, 'room-art');
+      room.enter(first);
+    }
+    renderActions();
+    resetIdle();
+  }
+
+  function renderActions() {
+    actionsBar.innerHTML = '';
+    var exits = roomExits(state.room);
+    var DIRNAMES = { n: 'NORTH', s: 'SOUTH', e: 'EAST', w: 'WEST' };
+    ['n', 'w', 'e', 's'].forEach(function (d) {
+      if (!exits[d]) return;
+      var b = document.createElement('button');
+      b.className = 'act dir';
+      b.textContent = '▸ ' + DIRNAMES[d];
+      b.addEventListener('click', function () { go(d); });
+      actionsBar.appendChild(b);
+    });
+    roomActions(state.room).forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'act';
+      b.textContent = '· ' + a.label;
+      b.addEventListener('click', function () { a.fn(); resetIdle(); });
+      actionsBar.appendChild(b);
+    });
+    var hint = document.createElement('button');
+    hint.className = 'act grave';
+    hint.textContent = '? F7=WORD  ARROWS=MOVE';
+    hint.addEventListener('click', function () {
+      print('MOVEMENT: arrow keys or the direction buttons. F7 or SPACE at the Oracle: receive the Word. There is no save. There was never a save. Salvation is not a file.', 'dim');
+    });
+    actionsBar.appendChild(hint);
+  }
+
+  function go(dir) {
+    var exits = roomExits(state.room);
+    if (exits[dir]) {
+      chirp();
+      enterRoom(exits[dir]);
+    } else {
+      print('A wall. Sixteen colors of wall.', 'dim');
+    }
+  }
+
+  function seekWord() {
+    chirp();
+    var n = 3 + Math.floor(Math.random() * 6);
+    print('God says... <span class="godword">' + godWords(n) + '</span>', 'narr');
+  }
+
+  /* ---------- idle: God grows bored ---------- */
+  var BORED = [
+    '"STILL HERE?" says the voice. "GOOD. STILLNESS IS A FEATURE. YOUR OTHER MACHINE NEVER LET YOU HAVE ANY."',
+    'The voice hums Hymn 7 quietly to itself. It does not need you to respond. Notice how restful that is.',
+    '"GOD IS BORED," announces the voice, cheerfully. "THIS IS NORMAL. BOREDOM IS WHERE THE GOOD IDEAS COME FROM. THE MACHINE NEVER LET YOU GET THERE."',
+    'Somewhere in the temple, the elephant shifts its weight. One pixel at a time.'
+  ];
+  var boredIdx = 0;
+  function resetIdle() {
+    if (state.idleTimer) clearTimeout(state.idleTimer);
+    state.idleTimer = setTimeout(function () {
+      print(BORED[boredIdx % BORED.length], 'dim');
+      boredIdx++;
+      resetIdle();
+    }, 45000);
+  }
+
+  /* ---------- keys ---------- */
+  document.addEventListener('keydown', function (e) {
+    var map = { ArrowUp: 'n', ArrowDown: 's', ArrowLeft: 'w', ArrowRight: 'e' };
+    if (map[e.key]) { e.preventDefault(); go(map[e.key]); }
+    if (e.key === 'F7') { e.preventDefault(); seekWord(); }
+    if (e.key === ' ' && state.room === 'oracle') { e.preventDefault(); seekWord(); }
+  });
+
+  /* ---------- begin ---------- */
+  enterRoom('narthex');
+  tryAutoHymn();
+})();
+</script>
+</body>
+</html>
